@@ -1,6 +1,15 @@
 import crypto from 'node:crypto';
 
 const ALLOWED = ['GET', 'POST', 'PATCH', 'DELETE'];
+// A hung NocoDB must not hold the function open until the platform kills it.
+const UPSTREAM_TIMEOUT_MS = 20000;
+
+function withTimeout(ms) {
+  if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) return AbortSignal.timeout(ms);
+  const ctl = new AbortController();
+  setTimeout(() => ctl.abort(), ms);
+  return ctl.signal;
+}
 
 function authorized(req) {
   const supplied = Buffer.from(String(req.headers['x-app-password'] || ''));
@@ -33,6 +42,7 @@ export default async function handler(req, res) {
       method: req.method,
       headers: { 'xc-token': NOCODB_TOKEN, 'Content-Type': 'application/json' },
       body: req.method === 'GET' ? undefined : JSON.stringify(req.body),
+      signal: withTimeout(UPSTREAM_TIMEOUT_MS),
     });
     const text = await r.text();
     // NocoDB rejecting the token must not look like a wrong site password
@@ -40,7 +50,11 @@ export default async function handler(req, res) {
       return res.status(502).json({ error: `NocoDB rejected the token (HTTP ${r.status}). Check NOCODB_TOKEN and that it belongs to the same base as the table.` });
     }
     res.status(r.status).setHeader('Content-Type', 'application/json').send(text || '{}');
-  } catch {
+  } catch (e) {
+    const timedOut = e && (e.name === 'TimeoutError' || e.name === 'AbortError');
+    if (timedOut) {
+      return res.status(504).json({ error: `NocoDB did not respond within ${UPSTREAM_TIMEOUT_MS / 1000} seconds. Check that NOCODB_URL is reachable and the server is running.` });
+    }
     res.status(502).json({ error: 'Upstream request failed' });
   }
 }
