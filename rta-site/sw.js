@@ -1,7 +1,8 @@
-/* RTA patient database — offline app shell.
-   Patient records are never cached here; they live in IndexedDB and are
-   written to NocoDB by the page when a connection is available. */
-const SHELL = 'rta-shell-v2';
+/* RTA patient database — app shell cache.
+   Only the static page shell (HTML, manifest, icon) and the web font are
+   cached. Patient records are fetched live from NocoDB through /api/records
+   and are never stored in the cache. */
+const SHELL = 'rta-shell-v3';
 const FONTS = 'rta-fonts-v1';
 const ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
