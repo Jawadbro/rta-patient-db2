@@ -753,7 +753,13 @@ async function boot(){
   render();updateNetUI();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
-    navigator.serviceWorker.register('/sw.js').catch(()=>{});
+    const hadController=!!navigator.serviceWorker.controller;
+    let swReloading=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(!hadController||swReloading)return;
+      swReloading=true;location.reload();
+    });
+    navigator.serviceWorker.register('/sw.js').then(r=>r.update()).catch(()=>{});
   }
   if(netOk&&!PW)openSet();
   if(netOk&&PW)refresh();

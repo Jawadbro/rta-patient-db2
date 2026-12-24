@@ -2,7 +2,7 @@
    Only the static page shell (HTML, manifest, icon) and the web font are
    cached. Patient records are fetched live from NocoDB through /api/records
    and are never stored in the cache. */
-const SHELL = 'rta-shell-v5';
+const SHELL = 'rta-shell-v6';
 const FONTS = 'rta-fonts-v1';
 const ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
@@ -33,9 +33,9 @@ self.addEventListener('fetch', e => {
   // Never cache patient data or API responses.
   if (url.pathname.startsWith('/api/')) return;
 
-  // Pages: serve the cached shell immediately, then refresh it in the
-  // background. Network-first made the app wait for a TCP timeout on a bad
-  // connection before showing anything.
+  // Pages: try the network first (with a short timeout) so a new deployment
+  // shows up on the first load, but fall back to the cached shell quickly when
+  // the connection is slow or unavailable.
   if (req.mode === 'navigate') {
     const refresh = fetch(req)
       .then(async r => {
@@ -50,7 +50,11 @@ self.addEventListener('fetch', e => {
 
     e.respondWith((async () => {
       const c = await caches.open(SHELL);
-      const hit = (await c.match('/index.html')) || (await c.match(req)) || (await c.match('/'));
+      const hitP = c.match('/index.html').then(h => h || c.match(req)).then(h => h || c.match('/'));
+      const timeout = new Promise(res => setTimeout(() => res(null), 2500));
+      const fresh = await Promise.race([refresh, timeout]);
+      if (fresh && fresh.ok) return fresh;
+      const hit = await hitP;
       if (hit) return hit;
       const r = await refresh;
       return r || Response.error();

@@ -120,7 +120,7 @@ Notes:
   stays on the device with an error message (shown in the status note) and is
   retried after 5 minutes; other queued changes continue to sync.
 - When you change a precached static file (page shell, icon, manifest), bump
-  `SHELL` in `sw.js` (`rta-shell-v5` → `rta-shell-v6`) so returning users pick it
+  `SHELL` in `sw.js` (`rta-shell-v6` → `rta-shell-v7`) so returning users pick it
   up.
 - The app uses one shared password and has no per-user audit trail.
 - The Study ID uniqueness check only looks at the records loaded from NocoDB; the
