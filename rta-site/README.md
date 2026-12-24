@@ -18,18 +18,29 @@ NocoDB URL, table ID, and token never reach the browser.
 
 ## How the app works
 
-- **Sign in** — on first open (or after a wrong password) a dialog asks for the
-  access password. It is sent as the `x-app-password` header and remembered in
-  `localStorage` on that device only. The NocoDB token and table ID stay on the
-  server.
+- **Sign in** — on first open online (or after a wrong password) a dialog asks
+  for the access password. It is sent as the `x-app-password` header and
+  remembered in `localStorage` on that device only. The NocoDB token and table
+  ID stay on the server. If you are offline, you can skip signing in and still
+  enter or edit patients; they upload after you sign in and reconnect.
 - **Current patients** — the page loads all records from `/api/records`
-  (`GET ?limit=100&offset=…&sort=Id`, paged 100 at a time). Search filters by
-  Study ID or Accident ID. Records are live from NocoDB; a connection is required
-  to load, save, edit, or delete.
+  (`GET ?limit=100&offset=…&sort=Id`, paged 100 at a time) and keeps a cached
+  copy on the device (IndexedDB, falling back to `localStorage`). Search filters
+  by Study ID or Accident ID. When offline or when the server is unreachable,
+  the cached copy is shown and new/edited/deleted patients are queued on the
+  device (`local` / `edited` badges mark unsynced rows).
 - **Add / Edit** — the form is generated from the `S` definition in
-  `index.html`. Saving a new record sends `POST /api/records`; editing an existing
-  record sends `PATCH /api/records` with `{ Id, …fields }`. Study ID must be
-  unique (checked against the loaded list, case-insensitive).
+  `index.html`. Saves are written to the on-device store first and then pushed
+  to NocoDB: new records send `POST /api/records`, edits send `PATCH
+  /api/records` with `{ Id, …fields }`, and deletes send `DELETE`. Study ID
+  must be unique (checked against the cached list, case-insensitive).
+- **Offline & sync** — the header shows connection status (`Online`, `Offline`,
+  `Server unreachable`, `N to sync`) with a **Sync now** button, and a banner
+  explains that changes are safe on the device. Pending creates/updates/deletes
+  are queued and retried automatically when the connection returns (or when the
+  page becomes visible again), backing off from 15s to 2 minutes. The access
+  password is only needed to sync with NocoDB, so patients can be entered before
+  signing in while offline.
 - **Auto-filled fields** — `day_of_week` follows `accident_date`;
   `minutes_to_hospital` is calculated from the accident and arrival date/time
   (whole days when both dates are present, otherwise within 24 hours); `iss` is
@@ -42,12 +53,13 @@ NocoDB URL, table ID, and token never reach the browser.
 - **View** — shows the record grouped by form section; `0` values are shown.
   **Delete** removes the record from NocoDB after confirmation.
 - **Export CSV** — builds a UTF-8 CSV (with BOM) of the loaded records, including
-  `*_other` columns and `CreatedAt`. Values that a spreadsheet could interpret as
-  formulas are neutralised with a leading `'`.
+  `*_other` columns, `CreatedAt`, and a `sync_status` column (`synced`, `local`,
+  or `edited`). Values that a spreadsheet could interpret as formulas are
+  neutralised with a leading `'`.
 - **Offline shell** — `sw.js` caches the page shell, manifest, icon, and web font
   so the page opens instantly and without a connection. Patient data and
-  `/api/*` responses are never cached. Offline, the app still opens but cannot
-  load or save records until the connection returns.
+  `/api/*` responses are never cached by the service worker; the app keeps its
+  own local copy and pending queue on the device instead.
 
 ## NocoDB schema notes
 
@@ -95,12 +107,14 @@ Notes:
 
 ## Things to know
 
-- A connection is required for all reads and writes — there is no offline record
-  queue in this version.
-- If NocoDB rejects a record (for example a missing column), the save fails and
-  the server's error message is shown.
+- Offline changes live in the browser's IndexedDB (or `localStorage` fallback)
+  until they sync. Don't clear site data / browser storage on that device while
+  there are pending changes; export CSV first if you need a backup.
+- If NocoDB rejects a record (for example a missing column), that queued change
+  stays on the device with an error message (shown in the status note) and is
+  retried after 5 minutes; other queued changes continue to sync.
 - When you change a precached static file (page shell, icon, manifest), bump
-  `SHELL` in `sw.js` (`rta-shell-v3` → `rta-shell-v4`) so returning users pick it
+  `SHELL` in `sw.js` (`rta-shell-v4` → `rta-shell-v5`) so returning users pick it
   up.
 - The app uses one shared password and has no per-user audit trail.
 - The Study ID uniqueness check only looks at the records loaded from NocoDB; the
