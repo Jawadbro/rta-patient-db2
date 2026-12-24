@@ -49,9 +49,15 @@ NocoDB URL, table ID, and token never reach the browser.
 - **Conditional fields** — vehicle 1/2/3 appear according to `n_vehicles`;
   district → upazila → thana (CMP) cascade for both residence and accident
   location, with "Other / not listed…" free-text fallback; options named
-  Other/Others reveal a free-text box saved as `<key>_other`.
+  Other/Others reveal a free-text box saved as `<key>_other`. Choosing **Brought
+  dead** as the condition on arrival disables and clears the pre-hospital,
+  injury-severity, and outcome sections (except cause of death) and the
+  `incident_time` field.
+- **Theme** — the header selector switches between Auto (system), Light, Dark,
+  Blue, and Green palettes and remembers the choice in `localStorage`.
 - **View** — shows the record grouped by form section; `0` values are shown.
-  **Delete** removes the record from NocoDB after confirmation.
+  **Delete** removes the record from NocoDB after confirmation (or queues the
+  delete while offline).
 - **Export CSV** — builds a UTF-8 CSV (with BOM) of the loaded records, including
   `*_other` columns, `CreatedAt`, and a `sync_status` column (`synced`, `local`,
   or `edited`). Values that a spreadsheet could interpret as formulas are
@@ -114,7 +120,7 @@ Notes:
   stays on the device with an error message (shown in the status note) and is
   retried after 5 minutes; other queued changes continue to sync.
 - When you change a precached static file (page shell, icon, manifest), bump
-  `SHELL` in `sw.js` (`rta-shell-v4` → `rta-shell-v5`) so returning users pick it
+  `SHELL` in `sw.js` (`rta-shell-v5` → `rta-shell-v6`) so returning users pick it
   up.
 - The app uses one shared password and has no per-user audit trail.
 - The Study ID uniqueness check only looks at the records loaded from NocoDB; the

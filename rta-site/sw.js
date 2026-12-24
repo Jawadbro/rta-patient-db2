@@ -2,7 +2,7 @@
    Only the static page shell (HTML, manifest, icon) and the web font are
    cached. Patient records are fetched live from NocoDB through /api/records
    and are never stored in the cache. */
-const SHELL = 'rta-shell-v4';
+const SHELL = 'rta-shell-v5';
 const FONTS = 'rta-fonts-v1';
 const ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
